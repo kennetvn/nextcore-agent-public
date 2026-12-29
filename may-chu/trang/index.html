@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Thử web chat</title>
+<script type="module" src="/thu.js"></script>
+</head>
+<body>
+<main>
+<h1>Thử web chat</h1>
+<p>Trang này chỉ để thử API. Khung chat thật do bạn tự dựng trên <code>/api/chat</code>.</p>
+<ol id="tin" aria-live="polite"></ol>
+<form id="gui">
+<label for="chu">Tin nhắn</label>
+<input id="chu" name="chu" maxlength="4000" autocomplete="off" required>
+<button>Gửi</button>
+</form>
+<p id="bao" role="status"></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,8 @@
+.env
+du-lieu/
+node_modules/
+*.db
+*.db-wal
+*.db-shm
+*.pem
+*.ncgoi

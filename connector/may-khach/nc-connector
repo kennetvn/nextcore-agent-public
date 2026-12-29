@@ -1,0 +1,6 @@
+#!/bin/bash
+G="$(cd "$(dirname "$0")" && pwd -P)"
+m=0
+"$G/node" --disable-warning=ExperimentalWarning --use-system-ca "$G/khoi-dong.mjs" lenh "$@" || m=$?
+if [ "${1:-}" = go ] && [ "$m" = 0 ] && [ -f "$G/khoi-dong.mjs" ]; then cd /; rm -rf "$G"; fi
+exit "$m"

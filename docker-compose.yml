@@ -1,0 +1,27 @@
+services:
+  crm:
+    build: .
+    image: nextcore-agent-public:0.1.0
+    init: true
+    restart: unless-stopped
+    # Mặc định chỉ mở cho máy này. Muốn mở ra ngoài thì đặt sau một reverse proxy có HTTPS.
+    ports:
+      - "127.0.0.1:${CONG_NGOAI:-8080}:8080"
+    environment:
+      LLM_URL: ${LLM_URL:-}
+      LLM_KEY: ${LLM_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_THEM: ${LLM_THEM:-}
+      KHOA_QUAN_TRI: ${KHOA_QUAN_TRI:-}
+      BI_MAT_CONNECTOR: ${BI_MAT_CONNECTOR:-}
+      NGUON_CHO_PHEP: ${NGUON_CHO_PHEP:-}
+      TIN_PROXY: ${TIN_PROXY:-0}
+      NAP_MAU: ${NAP_MAU:-1}
+    volumes:
+      - du-lieu:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+volumes:
+  du-lieu:

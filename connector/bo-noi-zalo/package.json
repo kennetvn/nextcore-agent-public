@@ -1,0 +1,11 @@
+{
+  "name": "nc-connector-bo-noi-zalo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Bộ nối Zalo cá nhân của NextCore Connector. Cài riêng, tắt sẵn.",
+  "scripts": { "dung": "node dung.mjs" },
+  "dependencies": { "@softtynet/zca-js": "2.3.13" },
+  "devDependencies": { "esbuild": "0.25.12" }
+}

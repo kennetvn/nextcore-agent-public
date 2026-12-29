@@ -1,0 +1,14 @@
+{
+  "luat": [
+    {
+      "ten": "Phàn nàn hoặc đòi hoàn tiền",
+      "khi": { "loai": "Y_DINH", "tuKhoa": ["hoàn tiền", "trả lại tiền", "phàn nàn", "thất vọng", "giao sai"] },
+      "thi": [{ "loai": "GAN_THE", "ten": "Gấp" }, { "loai": "CAU_CO_DINH", "chu": "Dạ em xin lỗi vì trải nghiệm chưa tốt. Em đã báo quản lý, anh/chị cho em xin mã đơn để kiểm tra ngay ạ." }, { "loai": "GOI_NGUOI", "lyDo": "Khách phàn nàn hoặc đòi hoàn tiền" }]
+    },
+    {
+      "ten": "Khách để lại số điện thoại",
+      "khi": { "loai": "SDT" },
+      "thi": [{ "loai": "GAN_THE", "ten": "Có số" }]
+    }
+  ]
+}

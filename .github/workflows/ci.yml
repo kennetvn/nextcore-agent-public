@@ -1,0 +1,30 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  thu:
+    strategy:
+      fail-fast: false
+      matrix:
+        may: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm test
+      - run: npm run quet
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up -d --build --wait
+      - run: bash cong-cu/thu-compose.sh http://127.0.0.1:8080
+      - if: always()
+        run: docker compose down -v

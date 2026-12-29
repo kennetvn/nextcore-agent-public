@@ -1,0 +1,16 @@
+{
+  "name": "nc-connector-bo-noi-csdl",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Bộ nối cơ sở dữ liệu chỉ đọc (MySQL/MariaDB, PostgreSQL) của NextCore Connector. Cài riêng, tắt sẵn.",
+  "scripts": { "dung": "node dung.mjs" },
+  "dependencies": {
+    "mysql2": "3.14.1",
+    "pg": "8.16.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

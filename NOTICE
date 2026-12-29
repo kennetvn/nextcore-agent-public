@@ -1,0 +1,37 @@
+nextcore-agent-public
+Copyright 2026 NextCore
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+The names "NextCore" and "NextCore Connector" and their logos are trademarks of
+NextCore. The Apache License does not grant permission to use them, except to
+describe where this software comes from (section 6 of the License).
+
+Third-party software
+--------------------
+The source tree uses only modules built into Node.js, except connector/bo-noi-zalo
+and connector/bo-noi-csdl, two separate packages that fetch these from npm when
+you build them:
+
+  @softtynet/zca-js     MIT. An unofficial client; Zalo does not endorse it.
+  its dependencies      MIT, ISC, BSD-3-Clause, MIT AND Zlib. The exact list is in
+                        connector/bo-noi-zalo/package-lock.json. dung.mjs bundles
+                        them into one file: ship their license texts with it.
+  mysql2, pg            MIT. Drivers for connector/bo-noi-csdl.
+  their dependencies    MIT, ISC, Apache-2.0. The exact list is in
+                        connector/bo-noi-csdl/package-lock.json, bundled the
+                        same way: ship their license texts too.
+  esbuild               MIT. Build tool only, not in the result.
+
+Not in this source tree, but fetched when you build or package it:
+
+  Node.js 24            MIT and the licenses listed in its own LICENSE file
+                        https://github.com/nodejs/node/blob/main/LICENSE
+                        The Docker images start from it. The Connector installers
+                        built by connector/bo-cai/dong-goi.mjs contain a copy of the
+                        Node.js binary: ship Node's LICENSE file next to them.
+  Debian packages       Various free software licenses, some GPL. They are separate
+                        programs inside the node:24-bookworm-slim base image and are
+                        not linked with this software. If you redistribute a built
+                        image, the terms of those packages apply to those packages.
+                        See /usr/share/doc/*/copyright inside the image.

@@ -1,0 +1,8 @@
+*
+!package.json
+!LICENSE
+!NOTICE
+!api
+!may-chu
+!mau
+**/*.test.mjs
