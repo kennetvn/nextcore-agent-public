@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-CRM hội thoại chạy trên máy của bạn: khách nhắn qua web chat, Agent trả lời theo luật, bảng sản phẩm và tài liệu của bạn, chỗ không chắc thì gọi người. Một doanh nghiệp mỗi máy chủ, dữ liệu nằm trong một tệp SQLite.
+CRM hội thoại chạy trên máy của bạn: khách nhắn qua web chat, Agent trả lời theo luật, bảng sản phẩm và tài liệu của bạn, chỗ không chắc thì gọi người. Nhân viên xem và trả lời trong hộp thư. Một doanh nghiệp mỗi máy chủ, dữ liệu nằm trong một tệp SQLite.
 
 ## Chạy thử
 
@@ -13,13 +13,27 @@ docker compose up -d --build --wait
 bash cong-cu/thu-compose.sh
 ```
 
-Mở `http://127.0.0.1:8080` để nhắn thử. Lần đầu máy chủ nạp dữ liệu mẫu của một tiệm cà phê trong `mau/`. Không dùng Docker thì cài Node.js 24 rồi chạy `npm start`.
+Mở `http://127.0.0.1:8080`, đăng nhập bằng khoá quản trị được tạo ở lần chạy đầu:
 
-Chưa đặt mô hình thì Agent trả lời theo luật và bảng sản phẩm, câu khác thì gọi người. Muốn Agent trả lời từ tài liệu, chép `.env.example` thành `.env`, điền `LLM_URL`, `LLM_KEY`, `LLM_MODEL` của một dịch vụ có API kiểu OpenAI và hỗ trợ gọi công cụ, rồi chạy lại `docker compose up -d`. Khi đó nội dung chat của khách được gửi tới dịch vụ bạn chọn.
+```
+docker compose exec crm node may-chu/chay.mjs khoa
+```
 
-## Đưa dữ liệu của bạn vào
+Nhắn thử với vai khách ở `http://127.0.0.1:8080/thu`, tin hiện ngay trong hộp thư. Lần đầu máy chủ nạp dữ liệu mẫu của một tiệm cà phê trong `mau/`. Không dùng Docker thì cài Node.js 24, dựng giao diện bằng `npm ci --prefix giao-dien && npm run build --prefix giao-dien`, rồi chạy `npm start`.
 
-Khoá quản trị được tạo ở lần chạy đầu:
+| Mục | Việc |
+|---|---|
+| Hộp thư | Đọc và trả lời, tiếp quản hoặc trả lại cho Agent, thẻ, việc cần làm, ghi chú nội bộ, xem vì sao Agent trả lời như vậy |
+| Kết nối | Web chat, ghép máy chạy Connector, nick Zalo cá nhân |
+| Quy trình | Luật Khi / Và / Thì, quy trình hỏi nhiều bước, chạy thử trước khi lưu, quay lại bản cũ |
+| Dữ liệu | Bảng sản phẩm, nhập CSV, tài liệu và hỏi đáp |
+| LLM | Nhà cung cấp, tên mô hình, khoá |
+
+Chưa đặt mô hình thì Agent trả lời theo luật và bảng sản phẩm, câu khác thì gọi người. Muốn Agent trả lời từ tài liệu, vào mục LLM chọn nhà cung cấp và nhập khoá; máy chủ gọi thử mô hình rồi mới lưu, khoá được mã hoá trong tệp dữ liệu. Mô hình phải có API kiểu OpenAI và hỗ trợ gọi công cụ, chạy trên máy của bạn cũng được. Cũng có thể đặt `LLM_URL`, `LLM_KEY`, `LLM_MODEL` trong `.env`, xem `.env.example`. Khi đó nội dung chat của khách được gửi tới dịch vụ bạn chọn.
+
+## Đưa dữ liệu vào bằng API
+
+Mọi việc dưới đây cũng làm được trên giao diện.
 
 ```
 KHOA=$(docker compose exec -T crm node may-chu/chay.mjs khoa)
@@ -33,7 +47,7 @@ curl -X POST -H "Authorization: Bearer $KHOA" -d '{"kind":"SITEMAP","uri":"https
 | `GET hoi-thoai` · `GET hoi-thoai/<số>` | Danh sách, hội thoại chờ người đứng đầu · chi tiết |
 | `POST hoi-thoai/<số>/tin` `{"chu"}` | Người trả lời; Agent dừng ở hội thoại đó |
 | `POST hoi-thoai/<số>/che-do` `{"cheDo"}` | `AUTO` trả lại cho Agent · `HUMAN` · `PAUSED` |
-| `GET` `PUT` `cau-hinh/<tên>` | `chung` · `giong` · `luat` · `san-pham` (CSV). Mẫu trong `mau/` |
+| `GET` `PUT` `cau-hinh/<tên>` | `chung` · `giong` · `luat` · `san-pham` (CSV) · `tra-loi-nhanh`. Mẫu trong `mau/` |
 | `GET` `POST` `tri-thuc` | Nguồn tài liệu. `kind`: `URL` · `SITEMAP` · `GSHEET` · `CSV` |
 | `GET khach` | Khách để lại liên hệ |
 | `connector/…` | Mã ghép máy, xác nhận vân tay, thu hồi, bật tắt tài khoản |
@@ -53,7 +67,7 @@ Các bước này bớt sai chứ không loại hết sai. Hãy đọc hội tho
 
 `connector/` là chương trình chạy trên máy của bạn, giữ phiên nền tảng ở đó và chỉ gọi ra máy chủ CRM. Repo có giao thức, lõi, bộ cài, bộ kiểm tuân thủ và hai bộ nối: Zalo cá nhân, và cơ sở dữ liệu chỉ đọc (MySQL/MariaDB, PostgreSQL). Bộ cài và `cai.sh` không có địa chỉ máy chủ mặc định: truyền `--may-chu https://…` hoặc đặt `NC_MAY_CHU`. Xem [connector/README.md](connector/README.md).
 
-**Zalo không cho phép tự động hoá nick cá nhân, và có thể hạn chế hoặc khoá tài khoản.** Vì vậy bộ nối nằm riêng ở `connector/bo-noi-zalo/`, không có trong bộ cài, cài xong vẫn tắt và phải đồng ý rủi ro mới bật được. Tài khoản tạo trên máy chủ này cũng luôn bắt đầu ở trạng thái tắt. Chỉ hai thư mục bộ nối dùng gói npm. Dựng bộ nối Zalo:
+**Zalo không cho phép tự động hoá nick cá nhân, và có thể hạn chế hoặc khoá tài khoản.** Vì vậy bộ nối nằm riêng ở `connector/bo-noi-zalo/`, không có trong bộ cài, cài xong vẫn tắt và phải đồng ý rủi ro mới bật được. Tài khoản tạo trên máy chủ này cũng luôn bắt đầu ở trạng thái tắt. Chỉ hai thư mục bộ nối và `giao-dien/` dùng gói npm. Dựng bộ nối Zalo:
 
 ```bash
 openssl genpkey -algorithm ed25519 -out khoa.pem                 # giữ kín, không đưa vào git
@@ -62,13 +76,13 @@ npm ci --prefix connector/bo-noi-zalo
 node connector/bo-noi-zalo/dung.mjs --khoa khoa.pem --ra ra      # ra/bo-noi-zalo.ncgoi
 ```
 
-Bộ cài và bộ nối phải ký cùng một khoá. Máy chủ mẫu trong repo mới có API, chưa có màn quét mã QR.
+Bộ cài và bộ nối phải ký cùng một khoá. Ghép máy ở mục Kết nối, thêm nick, bật nick rồi quét mã QR ngay trên trang.
 
 Bộ nối cơ sở dữ liệu dựng y như vậy, thay `bo-noi-zalo` bằng `bo-noi-csdl`. Nó chỉ chạy `SELECT` và giữ mật khẩu trên máy của bạn. Máy chủ mẫu chưa lưu sản phẩm mà bộ nối này gửi lên.
 
 ## Chưa có
 
-- Hộp thư cho nhân viên và khung chat nhúng dựng sẵn. Hiện chỉ có API và một trang thử.
+- Khung chat nhúng dựng sẵn cho website. Hiện có API và một trang thử.
 - Bộ nối Telegram, Fanpage, Zalo OA, TikTok.
 - Nhiều doanh nghiệp, nhiều nhân viên, phân quyền.
 - Gửi và nhận tệp đính kèm.
@@ -76,7 +90,7 @@ Bộ nối cơ sở dữ liệu dựng y như vậy, thay `bo-noi-zalo` bằng `
 ## Thử và đóng góp
 
 ```
-npm test          # Node.js 24, không cần cài gói nào; chạy trong container thì thêm --init cho docker run
+npm test          # máy chủ và Connector, Node.js 24, không cần cài gói nào; chạy trong container thì thêm --init cho docker run
 npm run quet      # quét khoá, mật khẩu, địa chỉ máy trước khi đẩy mã
 ```
 

@@ -1,6 +1,7 @@
 // Kho SQLite cho giao thức Connector v1, cùng hợp đồng với api/lib/connector/kho-bo-nho.mjs. Mỗi hàm là một giao dịch.
 import { CHO_ACK_MS, CHO_XAC_NHAN_MS, CUA_SO_VONG_MS, GIAO_LAI_MS, chuanChu, trangThaiSauAck, vanTay } from '../api/lib/connector/giao-thuc.mjs';
 import { GIU_XU_LY_MS, TOI_DA_LAN_THU } from '../api/lib/connector/kho-bo-nho.mjs';
+import { themCot } from './kho.mjs';
 
 const GIU_SU_KIEN_MS = 30 * 24 * 3600_000;
 const LUOC_DO = `
@@ -17,7 +18,7 @@ CREATE TABLE IF NOT EXISTS cn_tep (ma TEXT PRIMARY KEY, tenant_id INTEGER NOT NU
 `;
 
 export function taoKhoConnector(db, { giaoLaiMs = GIAO_LAI_MS, tenantHoatDong = () => true } = {}) {
-  db.exec(LUOC_DO);
+  db.exec(LUOC_DO); themCot(db, 'cn_tai_khoan', { phien: 'TEXT', phien_tt: 'INTEGER NOT NULL DEFAULT 0', qr: 'TEXT', qr_tt: 'INTEGER NOT NULL DEFAULT 0' });
   const dem = new Map();
   const cau = (sql) => { let c = dem.get(sql); if (!c) { c = db.prepare(sql); dem.set(sql, c); } return c; };
   const mot = (sql, ...a) => cau(sql).get(...a); const nhieu = (sql, ...a) => cau(sql).all(...a); const chay = (sql, ...a) => cau(sql).run(...a);
@@ -25,7 +26,7 @@ export function taoKhoConnector(db, { giaoLaiMs = GIAO_LAI_MS, tenantHoatDong = 
   const gd = (fn) => async (...a) => { db.exec('BEGIN IMMEDIATE'); try { const r = fn(...a); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
 
   const raMay = (d) => ({ id: d.id, tenantId: d.tenant_id, khoaCongKhai: d.khoa_cong_khai, ten: d.ten, os: d.os, phienBan: d.phien_ban, trangThai: d.trang_thai, taoLuc: d.tao_luc, nhipLuc: d.nhip_luc, khaNang: JSON.parse(d.kha_nang) });
-  const raTk = (t) => ({ id: t.id, tenantId: t.tenant_id, channelId: t.channel_id, nenTang: t.nen_tang, ten: t.ten, bat: !!t.bat, deviceId: t.device_id, epoch: t.epoch, hetHan: t.het_han });
+  const raTk = (t) => ({ id: t.id, tenantId: t.tenant_id, channelId: t.channel_id, nenTang: t.nen_tang, ten: t.ten, bat: !!t.bat, deviceId: t.device_id, epoch: t.epoch, hetHan: t.het_han, phien: t.phien ? JSON.parse(t.phien) : null, qr: t.qr ? JSON.parse(t.qr) : null });
   const raViec = (v) => ({ id: v.id, accountId: v.account_id, type: v.type, payload: JSON.parse(v.payload), hetHan: v.het_han, khoa: v.khoa, trangThai: v.trang_thai, epoch: v.epoch, giaoLuc: v.giao_luc, lanDauLuc: v.lan_dau_luc, maTin: v.ma_tin, loi: v.loi });
   const cuaDn = (accountId, tenantId) => { const t = mot('SELECT * FROM cn_tai_khoan WHERE id = ? AND tenant_id = ?', accountId, tenantId); return t ? raTk(t) : null; };
   const dangGiu = (t, deviceId, epoch) => t.deviceId === deviceId && t.epoch === epoch;
@@ -76,6 +77,10 @@ export function taoKhoConnector(db, { giaoLaiMs = GIAO_LAI_MS, tenantHoatDong = 
       chay('UPDATE cn_tai_khoan SET bat = ? WHERE id = ?', bat ? 1 : 0, t.id);
       return true;
     }),
+    /** Sự kiện tới sai thứ tự thì giữ bản mới hơn. */
+    async ghiPhien({ accountId, thuTu, phien }) { chay('UPDATE cn_tai_khoan SET phien = ?, phien_tt = ? WHERE id = ? AND phien_tt < ?', JSON.stringify(phien), thuTu, accountId, thuTu); },
+    async ghiQr({ accountId, thuTu, qr }) { chay('UPDATE cn_tai_khoan SET qr = ?, qr_tt = ? WHERE id = ? AND qr_tt < ?', qr && JSON.stringify(qr), thuTu, accountId, thuTu); },
+    async choQr({ accountId, luc }) { chay('UPDATE cn_tai_khoan SET qr = ? WHERE id = ?', JSON.stringify({ ma: 'PREPARING', luc }), accountId); },
     async dsTaiKhoan(tenantId) { return nhieu('SELECT * FROM cn_tai_khoan WHERE tenant_id = ? ORDER BY id', tenantId).map(raTk); },
     xinQuyen: gd(({ deviceId, tenantId, accountId, now, hetHan }) => {
       if (!mayHoatDong(deviceId)) return { loi: 'DEVICE_REVOKED' };

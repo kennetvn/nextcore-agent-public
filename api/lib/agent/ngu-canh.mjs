@@ -18,10 +18,29 @@ export function xepTinMoi(rows, daXuLy) {
   return moi.size ? [...rows.filter((r) => !moi.has(r)), ...moi] : rows;
 }
 
+const PLACEHOLDER_THOAI = /^(?:tin nhắn thoại|\[tin thoại\])$/i;
+/** Trợ lý chờ tin thoại thành chữ tối đa chừng này: nhịp quét 5 s + nạp mô hình + tin dài 180 s ở tốc độ 4 lần thời gian thực. */
+export const CHO_CHUYEN_CHU_MS = 60_000;
+/** Lời khách trong tin thoại đã nghe rõ; chưa nghe được hoặc nghe chưa chắc ⇒ null. */
+export const chuThoai = (thoai) => (thoai?.trangThai === 'xong' && typeof thoai.chu === 'string' && thoai.chu.trim() ? thoai.chu.trim() : null);
+function dinhDangThoai(thoai) {
+  if (!thoai || typeof thoai !== 'object') return '';
+  const chu = chuThoai(thoai);
+  if (chu) return `[tin thoại khách gửi, đã chuyển thành chữ: "${chu}"]`;
+  if (thoai.trangThai === 'khong-chac' || thoai.trangThai === 'loi') {
+    const ly = typeof thoai.lyDo === 'string' && thoai.lyDo.trim() ? `: ${thoai.lyDo.trim()}` : '';
+    return `[tin thoại khách gửi nhưng máy nghe chưa chắc${ly} — KHÔNG đoán nội dung; lịch sự hỏi lại khách (nhờ gõ chữ hoặc gửi lại rõ hơn) hoặc gọi chuyen_nhan_vien]`;
+  }
+  return '';
+}
+
 export function dungLichSu(tin) {
   const out = [];
   for (const m of tin) {
-    const noiDung = `${m.text ?? ''}${tomTatDinhKem(m.att, m.dir === 'IN' ? 'khách' : 'đã gửi khách')}`.trim();
+    const thoaiChu = m.dir === 'IN' ? dinhDangThoai(m.thoai) : '';
+    const textGoc = String(m.text ?? '').trim();
+    const than = thoaiChu && (!textGoc || PLACEHOLDER_THOAI.test(textGoc)) ? thoaiChu : `${textGoc}${thoaiChu ? ` ${thoaiChu}` : ''}`;
+    const noiDung = `${than}${thoaiChu ? '' : tomTatDinhKem(m.att, m.dir === 'IN' ? 'khách' : 'đã gửi khách')}`.trim();
     if (!noiDung) continue;
     const role = m.dir === 'IN' ? 'user' : 'assistant';
     const dong = role === 'assistant' && !m.bot ? `(nhân viên đã trả lời) ${noiDung}` : noiDung;

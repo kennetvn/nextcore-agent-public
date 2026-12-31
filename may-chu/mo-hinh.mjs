@@ -1,4 +1,4 @@
-// Gọi mô hình qua API kiểu OpenAI (/chat/completions có công cụ): OpenAI, OpenRouter, vLLM, Ollama… Khoá chỉ đọc từ biến môi trường.
+// Gọi mô hình qua API kiểu OpenAI (/chat/completions có công cụ): OpenAI, OpenRouter, vLLM, Ollama… Khoá lấy từ biến môi trường hoặc trang LLM.
 import { lamSach, luatDuLieu } from '../api/lib/agent/rao-noi-dung.mjs';
 
 const TRAN_BUOC = 6;
@@ -12,12 +12,17 @@ export function taoMoHinh({ url, khoa = '', ten, them = {}, fetchFn = fetch, han
   async function goi(body) {
     const than = Object.fromEntries(Object.entries({ model: ten, temperature: 0.4, max_tokens: 800, ...body, ...them }).filter(([, v]) => v !== null));
     const r = await fetchFn(dich, { method: 'POST', headers: { 'content-type': 'application/json', ...(khoa ? { authorization: `Bearer ${khoa}` } : {}) }, body: JSON.stringify(than), signal: AbortSignal.timeout(hanMs) });
-    if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error(`MO_HINH: HTTP ${r.status} ${(khoa ? t.replaceAll(khoa, '***') : t).slice(0, 200)}`); }
+    if (!r.ok) { const t = await r.text().catch(() => ''); throw Object.assign(new Error(`MO_HINH: HTTP ${r.status} ${(khoa ? t.replaceAll(khoa, '***') : t).slice(0, 200)}`), { status: r.status }); }
     const m = (await r.json())?.choices?.[0]?.message; if (!m) throw new Error('MO_HINH: phản hồi không có message');
     return m;
   }
   return {
     ten,
+    /** Gọi thử một lần có công cụ. Ném lỗi khi không gọi được; false khi mô hình không gọi được công cụ. */
+    async thu() {
+      const m = await goi({ messages: [{ role: 'user', content: 'Khách nhắn: «còn hàng không». Gọi công cụ phan_loai với so = [1].' }], tools: [PHAN_LOAI], tool_choice: { type: 'function', function: { name: 'phan_loai' } }, temperature: 0, max_tokens: 200 });
+      return !!m.tool_calls?.some((t) => t?.function?.name === 'phan_loai');
+    },
     /** Vòng công cụ: khuôn vào ra là khuôn goiMoHinh của traLoiChung. */
     async hoi({ system, messages, tools, exec, buocDau }) {
       const msgs = [{ role: 'system', content: system }, ...messages]; const buoc = []; const congCu = [];

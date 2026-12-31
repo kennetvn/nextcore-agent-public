@@ -1,35 +1,44 @@
-// Máy chủ HTTP: web chat cho khách, API quản trị, giao thức Connector v1. Không phụ thuộc npm.
-//   /                                trang thử web chat, không trang trí
+// Máy chủ HTTP: giao diện quản trị, web chat cho khách, API quản trị, giao thức Connector v1. Không phụ thuộc npm.
+//   /                                giao diện quản trị đã dựng trong giao-dien/dist
+//   /thu                             trang thử web chat, không trang trí
+//   /api/tk · /api/dash              API của giao diện, xem giao-dien-api.mjs
 //   /api/chat/phien · tin            khách: tạo phiên, gửi tin, lấy tin (chờ dài tối đa 25 giây)
 //   /api/quan-tri/…                  cần «Authorization: Bearer <khoá quản trị>»
 //   /api/connector/v1/…              Connector, xác thực bằng chữ ký Ed25519 của từng máy
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { join } from 'node:path';
 import { kiemGiong } from '../api/lib/agent/giong.mjs';
-import { kiemBo } from '../api/lib/agent/luat.mjs';
 import { docBangSanPham } from '../api/lib/agent/san-pham.mjs';
 import { GOC, docMa, maNgoai, vanTay } from '../api/lib/connector/giao-thuc.mjs';
 import { boDem, taoMayChu, tranThan } from '../api/lib/connector/may-chu.mjs';
 import { docCsv } from '../api/lib/tri-thuc-trich.mjs';
+import { taoCauHinhMoHinh } from './cau-hinh-mo-hinh.mjs';
+import { kiemLuat, taoGiaoDienApi } from './giao-dien-api.mjs';
 import { taoKhoConnector } from './kho-connector.mjs';
 import { moKho } from './kho.mjs';
 import { CHUNG_MAC_DINH, taoLuot } from './luot.mjs';
+import { docPhien, docQr } from './phien-nick.mjs';
+import { docTrang } from './trang-tinh.mjs';
 import { taoTriThuc } from './tri-thuc.mjs';
 
 const DN = 1; const HAN_GUI_MS = 15 * 60_000; const DAI_TIN = 4000;
 const NEN_TANG = /^[A-Z][A-Z_]{1,31}$/;
-const TRANG = join(import.meta.dirname, 'trang');
 const DAU = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' };
-const CSP = "default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 class Loi extends Error { constructor(status, ma, them) { super(ma); Object.assign(this, { status, ma, them }); } }
 const bam = (s) => createHash('sha256').update(s).digest();
 
-export function taoUngDung({ duongDb, khoaQuanTri, biMatMa, moHinh = null, nguonChoPhep = [], tinProxy = false, now = Date.now, log = () => {}, tinMoiPhut = 20, phienMoiGio = 60 }) {
+/** Câu trả lời soạn sẵn: [{ tat, ten, chu }], gõ «/tat» trong ô soạn tin để chèn. */
+export function docMau(ds) {
+  const dung = Array.isArray(ds) && ds.length <= 200 && ds.every((m) => /^[\p{L}\p{N}_-]{1,30}$/u.test(m?.tat ?? '') && typeof m.ten === 'string' && m.ten.length <= 120 && typeof m.chu === 'string' && m.chu.trim() && m.chu.length <= 4000);
+  if (!dung) throw new Loi(400, 'mau_sai', { chiTiet: 'mau = [{ tat, ten, chu }], tối đa 200 mẫu' });
+  return ds.map((m, i) => ({ id: i + 1, shortcut: m.tat, title: m.ten, content: m.chu }));
+}
+
+export function taoUngDung({ duongDb, khoaQuanTri, biMatMa, moHinh = null, nguonChoPhep = [], tinProxy = false, now = Date.now, log = () => {}, tinMoiPhut = 20, phienMoiGio = 60, thuMucGiaoDien }) {
   if (typeof khoaQuanTri !== 'string' || khoaQuanTri.length < 32) throw new Error('KHOA_QUAN_TRI cần ít nhất 32 ký tự');
-  const kho = moKho(duongDb, { now }); const triThuc = taoTriThuc(kho.db); const khoCn = taoKhoConnector(kho.db); const chuong = new EventEmitter().setMaxListeners(0);
+  const chuong = new EventEmitter().setMaxListeners(0); const kho = moKho(duongDb, { now, khiDoi: (loai, id) => chuong.emit('doi', loai, id) }); const triThuc = taoTriThuc(kho.db, { now, log }); const khoCn = taoKhoConnector(kho.db);
+  const cauHinhMoHinh = taoCauHinhMoHinh({ kho, biMat: biMatMa, macDinh: moHinh, now }); const trang = docTrang(thuMucGiaoDien);
   const bamKhoa = bam(khoaQuanTri);
   const demTin = boDem(tinMoiPhut, 60_000, now); const demPhien = boDem(phienMoiGio, 3600_000, now); const demSai = boDem(20, 60_000, now);
 
@@ -38,12 +47,15 @@ export function taoUngDung({ duongDb, khoaQuanTri, biMatMa, moHinh = null, nguon
     chuong.emit(`ht:${c.id}`);
     if (c.accountId) await khoCn.xepViec({ tenantId: DN, accountId: c.accountId, type: 'message.send', payload: { thread_id: c.threadId, text: chu }, hetHan: now() + HAN_GUI_MS, khoa: `tin-${maTin}` });
   }
-  const luot = taoLuot({ kho, triThuc, moHinh, guiRa, now, log });
+  const luot = taoLuot({ kho, triThuc, layMoHinh: cauHinhMoHinh.lay, guiRa, now, log });
   const rutTinAgent = async (id) => { for (const m of kho.tinAgentChuaGiao(id)) await khoCn.rutViec(`tin-${m}`, 'NGUOI_TIEP_QUAN'); };
 
   const mayChu = taoMayChu({
     kho: khoCn, biMatMa, now, log: (s) => log('connector', { loi: s }),
     nhanSuKien: async (tk, sk, { late, commandId }) => {
+      const thuTu = sk.epoch * 10_000_000_000 + sk.seq;
+      if (sk.type === 'login.qr') { await khoCn.ghiQr({ accountId: tk.id, thuTu, qr: docQr(sk.data, sk.luc) }); return; }
+      if (sk.type === 'account.status') { const phien = docPhien(sk.data, sk.luc); if (phien) await khoCn.ghiPhien({ accountId: tk.id, thuTu, phien }); return; }
       if (commandId || !['message.received', 'message.echo'].includes(sk.type) || sk.data.thread.kind !== 'direct') return;
       const { thread, sender, message } = sk.data; const c = kho.theoKenh({ kenh: tk.nenTang, accountId: tk.id, threadId: thread.id, tenKhach: sender?.name ?? null });
       const v = { id: c.id, chu: String(message.text ?? '').slice(0, DAI_TIN), ngoaiId: message.id };
@@ -103,11 +115,13 @@ export function taoUngDung({ duongDb, khoaQuanTri, biMatMa, moHinh = null, nguon
       if (b.datLich != null) { if (!/^https:\/\/\S{4,500}$/.test(b.datLich)) throw new Loi(400, 'dat_lich_sai'); v.datLich = b.datLich; }
       return v;
     },
-    async luat(req) { const k = kiemBo((await docJson(req, 512 * 1024)).luat); if (!k.ok) throw new Loi(400, 'luat_sai', { viTri: k.viTri, chiTiet: k.loi }); return k.ds.map((l, i) => ({ ...l, id: l.id ?? i + 1 })); },
+    async luat(req) { const k = kiemLuat((await docJson(req, 512 * 1024)).luat); if (!k.ok) throw new Loi(400, 'luat_sai', { viTri: k.viTri, chiTiet: k.loi }); return k.ds; },
     async giong(req) { const k = kiemGiong(await docJson(req)); if (!k.ok) throw new Loi(400, 'giong_sai', { chiTiet: k.loi }); return k.giong; },
     async 'san-pham'(req) { const k = docBangSanPham(docCsv((await docThan(req, 2 * 1024 * 1024)).toString('utf8'))); if (k.loi.length) throw new Loi(400, 'bang_sai', { chiTiet: k.loi.slice(0, 20) }); return k.ds.map(({ sp }, i) => ({ id: i + 1, ...sp })); },
   };
-  const KHOA_CH = { chung: 'chung', luat: 'luat', giong: 'giong', 'san-pham': 'sanPham' };
+  CAU_HINH['tra-loi-nhanh'] = async (req) => docMau((await docJson(req, 256 * 1024)).mau);
+  const KHOA_CH = { chung: 'chung', luat: 'luat', giong: 'giong', 'san-pham': 'sanPham', 'tra-loi-nhanh': 'mau' };
+  const giaoDien = taoGiaoDienApi({ kho, khoCn, mayChu, triThuc, luot, cauHinhMoHinh, khoaQuanTri, chuong, demSai, Loi, docJson, ipCua, guiRa, rutTinAgent, tinProxy, now });
 
   async function quanTri(req, res, duong) {
     const ip = ipCua(req); const cham = demSai.con(ip); if (cham) nhieuQua(cham);
@@ -151,8 +165,10 @@ export function taoUngDung({ duongDb, khoaQuanTri, biMatMa, moHinh = null, nguon
     }
     if (duong.startsWith('/api/chat/')) return chat(req, res, duong, u.searchParams);
     if (duong.startsWith('/api/quan-tri/')) return quanTri(req, res, duong);
-    if (req.method === 'GET' && duong === '/khoe') return [200, { ok: true, moHinh: moHinh?.ten ?? null }];
-    if (req.method === 'GET' && (duong === '/' || duong === '/thu.js')) { res.writeHead(200, { ...DAU, 'content-security-policy': CSP, 'content-type': duong === '/' ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8' }); res.end(readFileSync(join(TRANG, duong === '/' ? 'index.html' : 'thu.js'))); return null; }
+    if (req.method === 'GET' && duong === '/khoe') return [200, { ok: true, moHinh: cauHinhMoHinh.lay()?.ten ?? null }];
+    if (duong.startsWith('/api/tk/') || duong.startsWith('/api/dash/')) return giaoDien.xuLy(req, res, duong, u.searchParams);
+    const t = ['GET', 'HEAD'].includes(req.method) && !duong.startsWith('/api/') ? trang(duong) : null;
+    if (t) { res.writeHead(200, { ...DAU, ...t.dau }); res.end(req.method === 'GET' ? t.than : undefined); return null; }
     throw new Loi(404, 'khong_co');
   }
 
@@ -160,16 +176,17 @@ export function taoUngDung({ duongDb, khoaQuanTri, biMatMa, moHinh = null, nguon
     let k;
     try { k = await xuLy(req, res); } catch (e) {
       if (!(e instanceof Loi)) log('loi', { duong: req.url.split('?')[0], loi: e.message });
-      k = e instanceof Loi ? [e.status, { loi: e.ma, ...e.them }, e.status === 429 ? { 'retry-after': String(e.them.choGiay) } : {}] : [500, { loi: 'loi_may_chu' }];
+      const loi = /^\/api\/(?:tk|dash)\//.test(req.url) ? 'error' : 'loi';
+      k = e instanceof Loi ? [e.status, { [loi]: e.ma, ...e.them }, e.status === 429 ? { 'retry-after': String(e.them.choGiay) } : {}] : [500, { [loi]: 'loi_may_chu' }];
     }
     if (!k || res.destroyed || res.headersSent) return;
     const than = k[1] === undefined ? '' : JSON.stringify(k[1]);
     res.writeHead(k[0], { ...DAU, ...(than ? { 'content-type': 'application/json; charset=utf-8' } : {}), ...k[2] }); res.end(than);
   });
-  const nhip = setInterval(() => void mayChu.baoTri(), 30_000); nhip.unref();
+  const nhip = setInterval(() => { giaoDien.hop.danhThuc(); void mayChu.baoTri(); }, 30_000); nhip.unref();
 
   return {
-    kho, khoCn, triThuc, luot, mayChu,
+    kho, khoCn, triThuc, luot, mayChu, moHinh: cauHinhMoHinh.lay,
     nghe: (cong, dia = '0.0.0.0') => new Promise((ok, hong) => { sv.once('error', hong); sv.listen(cong, dia, () => { for (const id of kho.dangDo()) void luot.xep(id); ok(sv.address().port); }); }),
     async dong() { clearInterval(nhip); const dongSv = new Promise((ok) => { sv.close(ok); }); sv.closeAllConnections(); await dongSv; await luot.choHet(); kho.dong(); },
   };

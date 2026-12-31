@@ -9,9 +9,14 @@ describe where this software comes from (section 6 of the License).
 
 Third-party software
 --------------------
-The source tree uses only modules built into Node.js, except connector/bo-noi-zalo
-and connector/bo-noi-csdl, two separate packages that fetch these from npm when
-you build them:
+The server uses only modules built into Node.js. Three separate packages fetch
+these from npm when you build them: giao-dien, connector/bo-noi-zalo and
+connector/bo-noi-csdl.
+
+  react, react-dom      MIT. Bundled into giao-dien/dist: ship their license texts
+                        with it.
+  vite, typescript,     MIT, Apache-2.0. Build tools only, not in the result. The
+  @vitejs/plugin-react  exact list is in giao-dien/package-lock.json.
 
   @softtynet/zca-js     MIT. An unofficial client; Zalo does not endorse it.
   its dependencies      MIT, ISC, BSD-3-Clause, MIT AND Zlib. The exact list is in
@@ -22,6 +27,14 @@ you build them:
                         connector/bo-noi-csdl/package-lock.json, bundled the
                         same way: ship their license texts too.
   esbuild               MIT. Build tool only, not in the result.
+
+Included in this source tree:
+
+  Lexend, JetBrains     SIL Open Font License 1.1, subsets in
+  Mono                  giao-dien/public/fonts. License text: OFL.txt there.
+
+The Zalo, Facebook, Telegram, TikTok, Windows and Apple marks in the user
+interface belong to their owners and only name the service they stand for.
 
 Not in this source tree, but fetched when you build or package it:
 

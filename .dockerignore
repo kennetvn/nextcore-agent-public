@@ -5,4 +5,7 @@
 !api
 !may-chu
 !mau
+!giao-dien
+giao-dien/node_modules
+giao-dien/dist
 **/*.test.mjs

@@ -1,6 +1,7 @@
 .env
 du-lieu/
 node_modules/
+giao-dien/dist/
 *.db
 *.db-wal
 *.db-shm

@@ -81,7 +81,7 @@ async function cai(v, nguon) {
 
     if (!ch.may) {
       const hoiDuoc = !v.ma && process.stdin.isTTY;
-      if (hoiDuoc) noi('Mở trang quản trị CRM, vào mục Connector, bấm «Ghép máy» để lấy mã 6 số.');
+      if (hoiDuoc) noi('Mở trang quản trị CRM, vào mục Kết nối, bấm «Thêm máy» để lấy mã 6 số.');
       for (let lan = 1; ; lan++) {
         const ma = v.ma ?? (hoiDuoc ? await hoi('Mã 6 số: ') : null); kiemHuy();
         if (!ma) throw new Error('MA: thiếu mã 6 số (--ma)');

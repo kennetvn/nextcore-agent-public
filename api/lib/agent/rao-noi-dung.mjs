@@ -31,6 +31,14 @@ export const SO_DT = /(?<![\d.,])\+?\d(?:[ .-]?\d){7,11}(?![\d.,]?\d)/g;
 export const chuSo = (s) => String(s).replace(/\D/g, '').replace(/^84(?=\d{8,})/, '0');
 export const laSoDt = (n) => /^(?:0\d{8,10}|1[89]00\d{4,6})$/.test(n);
 
+// Địa chỉ của chính máy khách (Local API…) không dẫn khách đi đâu ⇒ chỉ số cổng phải có trong tài liệu, đường dẫn phía sau thì không.
+const MAY_KHACH = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::([^/?#@\\\s]*))?(?=[/?#]|$)/i;
+function laMayKhach(u, kho) {
+  const m = MAY_KHACH.exec(u);
+  if (!m) return false;
+  return !/^\d+$/.test(m[1] ?? '') || kho.some((k) => new RegExp(`(?<!\\d)${m[1]}(?!\\d)`).test(k));
+}
+
 /** Link và số điện thoại trong câu trả lời mà không nguồn nào chứa. Lời khách chỉ là nguồn cho số điện thoại (nhắc lại số khách vừa cho), không cho link. */
 export function chuKhongNguon(traLoi, { taiLieu = [], khach = [] } = {}) {
   const thuong = (ds) => ds.filter(Boolean).map((s) => String(s).toLowerCase());
@@ -38,7 +46,7 @@ export function chuKhongNguon(traLoi, { taiLieu = [], khach = [] } = {}) {
   const la = [];
   for (const m of String(traLoi).matchAll(LINK)) {
     const u = boDuoi(m[0]).toLowerCase();
-    if (!kho.some((k) => k.includes(u))) la.push(boDuoi(m[0]));
+    if (!kho.some((k) => k.includes(u)) && !laMayKhach(u, kho)) la.push(boDuoi(m[0]));
   }
   const soKho = new Set([...kho, ...thuong(khach)].flatMap((k) => [...k.matchAll(SO_DT)].map((m) => chuSo(m[0]))));
   for (const m of String(traLoi).replace(LINK, ' ').matchAll(SO_DT)) {

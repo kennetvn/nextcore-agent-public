@@ -1,0 +1,5 @@
+.ag-gate__brand .ms-icon { stroke-width: 2; }
+.vo-dn { display: grid; gap: var(--ms-sp-3); }
+.vo-dn code { overflow-wrap: anywhere; font-family: var(--ms-mono); font-size: var(--ms-fs-label); }
+.kn-mo a { color: var(--ms-ink); }
+.kn-mo code { overflow-wrap: anywhere; font-family: var(--ms-mono); }
